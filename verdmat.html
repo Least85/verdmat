@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verðmat – Greining og skýrslugerð</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --c-bg: #F7F6F2;
+    --c-surface: #FFFFFF;
+    --c-border: #E2E0D8;
+    --c-ink: #1A1A18;
+    --c-muted: #6B6A64;
+    --c-accent: #1D4ED8;
+    --c-accent-light: #EEF2FF;
+    --c-green: #166534;
+    --c-green-bg: #DCFCE7;
+    --c-red: #991B1B;
+    --c-red-bg: #FEE2E2;
+    --c-amber: #92400E;
+    --c-amber-bg: #FEF3C7;
+    --radius: 8px;
+    --radius-lg: 12px;
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--c-bg); color: var(--c-ink); font-family: 'Georgia', serif; min-height: 100vh; }
+
+  /* TOP NAV */
+  nav { background: var(--c-ink); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; height: 52px; position: sticky; top: 0; z-index: 100; }
+  nav .logo { font-family: 'Georgia', serif; font-size: 17px; letter-spacing: -0.3px; }
+  nav .logo span { color: #93C5FD; }
+  nav .nav-links { display: flex; gap: 4px; }
+  nav .nav-links button { background: none; border: none; color: rgba(255,255,255,0.6); font-size: 13px; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  nav .nav-links button:hover, nav .nav-links button.active { background: rgba(255,255,255,0.1); color: #fff; }
+
+  /* LAYOUT */
+  .container { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .page { display: none; } .page.active { display: block; }
+
+  /* SETUP PAGE */
+  .setup-hero { text-align: center; padding: 3rem 1rem 2rem; }
+  .setup-hero h1 { font-size: 2.2rem; font-weight: normal; letter-spacing: -1px; margin-bottom: .5rem; }
+  .setup-hero p { color: var(--c-muted); font-size: 1rem; font-style: italic; }
+  .api-card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; }
+  .api-card h3 { font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: var(--c-muted); margin-bottom: 12px; }
+  .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--c-border); border-radius: var(--radius);
+    font-size: 14px; font-family: inherit; background: var(--c-bg); color: var(--c-ink);
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--c-accent); }
+  .hint { font-size: 12px; color: var(--c-muted); margin-top: 4px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; border-radius: var(--radius); border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-ink); font-size: 14px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .btn:hover { background: var(--c-bg); }
+  .btn.primary { background: var(--c-ink); color: #fff; border-color: var(--c-ink); }
+  .btn.primary:hover { background: #333; }
+  .btn.accent { background: var(--c-accent); color: #fff; border-color: var(--c-accent); }
+  .btn.accent:hover { background: #1E40AF; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-lg { padding: 12px 28px; font-size: 15px; }
+
+  /* FILE UPLOAD */
+  .drop-zone { border: 2px dashed var(--c-border); border-radius: var(--radius-lg); padding: 2rem; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--c-bg); }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--c-accent); background: var(--c-accent-light); }
+  .drop-zone svg { width: 36px; height: 36px; color: var(--c-muted); display: block; margin: 0 auto 10px; }
+  .drop-zone p { color: var(--c-muted); font-size: 14px; }
+  .drop-zone .dz-title { color: var(--c-ink); font-size: 15px; margin-bottom: 4px; }
+  .file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .file-chip { display: flex; align-items: center; gap: 6px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 20px; padding: 4px 12px 4px 10px; font-size: 13px; }
+  .file-chip .rm { background: none; border: none; cursor: pointer; color: var(--c-muted); font-size: 16px; line-height: 1; padding: 0 0 0 4px; }
+
+  /* STEPS */
+  .step-bar { display: flex; gap: 0; margin-bottom: 2rem; border: 1px solid var(--c-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--c-surface); }
+  .step-item { flex: 1; padding: 12px 10px; text-align: center; font-size: 13px; color: var(--c-muted); border-right: 1px solid var(--c-border); cursor: default; }
+  .step-item:last-child { border-right: none; }
+  .step-item.done { color: var(--c-green); }
+  .step-item.active { background: var(--c-accent-light); color: var(--c-accent); font-weight: bold; }
+  .step-num { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: var(--c-border); color: var(--c-muted); font-size: 11px; line-height: 20px; text-align: center; margin-right: 4px; }
+  .step-item.done .step-num { background: var(--c-green-bg); color: var(--c-green); }
+  .step-item.active .step-num { background: var(--c-accent); color: #fff; }
+
+  /* FORM GRID */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; color: var(--c-muted); }
+
+  /* SLIDER */
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .slider-row label { font-size: 13px; color: var(--c-ink); min-width: 210px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--c-accent); }
+  .slider-row .sval { font-size: 13px; font-weight: bold; min-width: 52px; text-align: right; color: var(--c-ink); }
+
+  /* LOADING */
+  .loading-screen { text-align: center; padding: 4rem 2rem; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--c-border); border-top-color: var(--c-accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 1.5rem; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress-log { text-align: left; max-width: 440px; margin: 1.5rem auto 0; font-size: 13px; color: var(--c-muted); font-family: monospace; }
+  .progress-log .pl-item { padding: 4px 0; display: flex; gap: 8px; }
+  .progress-log .pl-item.done { color: var(--c-green); }
+  .progress-log .pl-item.active { color: var(--c-ink); }
+
+  /* RESULTS */
+  .result-header { background: var(--c-ink); color: #fff; border-radius: var(--radius-lg); padding: 2rem; margin-bottom: 1.5rem; position: relative; overflow: hidden; }
+  .result-header::after { content: ''; position: absolute; right: -40px; top: -40px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,0.04); }
+  .result-header .company-name { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.5); margin-bottom: 6px; }
+  .result-header .valuation { font-size: 3rem; font-weight: normal; letter-spacing: -2px; margin-bottom: 4px; }
+  .result-header .sub { color: rgba(255,255,255,0.6); font-size: 14px; }
+  .verdict-badge { display: inline-block; padding: 6px 18px; border-radius: 20px; font-size: 14px; font-weight: bold; margin-top: 12px; }
+  .verdict-buy { background: var(--c-green-bg); color: var(--c-green); }
+  .verdict-hold { background: var(--c-amber-bg); color: var(--c-amber); }
+  .verdict-sell { background: var(--c-red-bg); color: var(--c-red); }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .metric-box { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-box .mlabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--c-muted); margin-bottom: 4px; }
+  .metric-box .mvalue { font-size: 22px; letter-spacing: -0.5px; }
+  .metric-box .msub { font-size: 11px; color: var(--c-muted); margin-top: 2px; }
+
+  .section-card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1rem; }
+  .section-card h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--c-muted); margin-bottom: 1rem; border-bottom: 1px solid var(--c-border); padding-bottom: 8px; }
+  .section-card h2 { font-size: 18px; margin-bottom: 1rem; }
+
+  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-tbl th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--c-border); color: var(--c-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; font-weight: normal; }
+  table.data-tbl td { padding: 8px 10px; border-bottom: 1px solid var(--c-bg); }
+  table.data-tbl tr:last-child td { border-bottom: none; }
+  table.data-tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data-tbl .bold { font-weight: bold; }
+
+  .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .swot-box { border-radius: var(--radius); padding: 12px 14px; font-size: 13px; line-height: 1.6; }
+  .swot-box strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+
+  .sens-grid { display: grid; gap: 2px; font-size: 12px; }
+  .sens-cell { padding: 7px 4px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; }
+  .sens-hdr { font-size: 11px; text-align: center; padding: 4px; color: var(--c-muted); font-weight: bold; }
+
+  .scenario-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .scenario-box { border: 1px solid var(--c-border); border-radius: var(--radius); padding: 14px; text-align: center; font-size: 13px; }
+  .scenario-box .sc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--c-muted); margin-bottom: 6px; }
+  .scenario-box .sc-val { font-size: 24px; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .scenario-box .sc-updown { font-size: 12px; }
+
+  .narrative { font-size: 14px; line-height: 1.8; color: var(--c-ink); white-space: pre-wrap; }
+
+  .action-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--c-border); }
+
+  /* COMP TABLE */
+  .comp-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: bold; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--c-ink); color: #fff; padding: 12px 20px; border-radius: var(--radius); font-size: 14px; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .grid2, .grid3, .swot-grid, .scenario-grid { grid-template-columns: 1fr; }
+    .result-header .valuation { font-size: 2rem; }
+    nav .nav-links button span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Verð<span>mat</span></div>
+  <div class="nav-links">
+    <button onclick="goPage('setup')" id="nav-setup" class="active">⚙ <span>Stillingar</span></button>
+    <button onclick="goPage('analyze')" id="nav-analyze">📄 <span>Greining</span></button>
+    <button onclick="goPage('results')" id="nav-results" style="display:none">📊 <span>Skýrsla</span></button>
+  </div>
+</nav>
+
+<!-- SETUP PAGE -->
+<div id="page-setup" class="page active">
+  <div class="container">
+    <div class="setup-hero">
+      <h1>Verðmat fyrirtækja</h1>
+      <p>Hladdu upp skjölum, stilla forsendur og fáðu faglega verðmatsskýrslu á sekúndum</p>
+    </div>
+
+    <div class="api-card">
+      <h3>Anthropic API lykill</h3>
+      <div class="input-row">
+        <input type="password" id="api-key" placeholder="sk-ant-api03-..." autocomplete="off">
+        <button class="btn" onclick="testKey()">Prófa</button>
+      </div>
+      <p class="hint">API lykillinn er vistaður í vafra þínum eingöngu. Hann fer aldrei í gegnum neinn miðlægan þjón.</p>
+      <p class="hint" style="margin-top:4px">Fáðu API lykil á: <a href="https://console.anthropic.com" target="_blank" style="color:var(--c-accent)">console.anthropic.com</a></p>
+    </div>
+
+    <div class="api-card">
+      <h3>Um forritið</h3>
+      <p style="font-size:14px;line-height:1.8;color:var(--c-muted)">
+        Þetta forrit notar gervigreind til að greina fyrirtækjaskjöl og búa til faglega verðmatsskýrslu með DCF-aðferð, WACC-útreikningi, næmnigreiningu og kennitölusamanburði. Hægt er að nota það fyrir hvaða fyrirtæki sem er — skráð eða óskráð, íslenskt eða erlent.
+      </p>
+      <div style="margin-top:1rem;display:flex;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">DCF / FCFF</span>
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">WACC & Beta</span>
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">Næmnigreining</span>
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">SWOT</span>
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">PDF skýrsla</span>
+        <span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:4px 10px;border-radius:12px">Samanburður</span>
+      </div>
+    </div>
+
+    <div style="text-align:center">
+      <button class="btn accent btn-lg" onclick="startFlow()">Hefja greiningu →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ANALYZE PAGE -->
+<div id="page-analyze" class="page">
+  <div class="container">
+    <div class="step-bar" id="step-bar">
+      <div class="step-item active" id="step-1"><span class="step-num">1</span>Skjöl</div>
+      <div class="step-item" id="step-2"><span class="step-num">2</span>Forsendur</div>
+      <div class="step-item" id="step-3"><span class="step-num">3</span>Samanburður</div>
+      <div class="step-item" id="step-4"><span class="step-num">4</span>Greining</div>
+    </div>
+
+    <!-- STEP 1: FILES -->
+    <div id="s1" class="step-panel">
+      <div class="api-card">
+        <h3>Skjöl til greiningar</h3>
+        <div class="drop-zone" id="dz" onclick="document.getElementById('file-inp').click()" ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+          <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+          <p class="dz-title">Dragðu skjöl hingað</p>
+          <p>PDF, DOCX, TXT · Ársskýrslur, uppgjör, stefnur</p>
+        </div>
+        <input type="file" id="file-inp" multiple accept=".pdf,.docx,.txt,.doc,.csv" style="display:none" onchange="addFiles(this.files)">
+        <div class="file-chips" id="file-chips"></div>
+      </div>
+      <div class="api-card">
+        <h3>Eða lýstu fyrirtækinu</h3>
+        <textarea id="manual-desc" rows="5" placeholder="Lýstu rekstri fyrirtækisins, helstu kennitölum og markaðsstöðu. T.d.: Xy hf. er leiðandi sjávarútvegsfyrirtæki með tekjur upp á EUR 180m árið 2024, EBITDA-hlutfall 22%, nettóskuldir EUR 85m..."></textarea>
+        <p class="hint" style="margin-top:6px">Því nákvæmari sem lýsingin er, því betri verður greiningin</p>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn accent" onclick="nextStep(2)">Áfram →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: PARAMS -->
+    <div id="s2" class="step-panel" style="display:none">
+      <div class="api-card">
+        <h3>Grunngögn fyrirtækis</h3>
+        <div class="grid2">
+          <div class="field"><label>Nafn fyrirtækis</label><input type="text" id="p-name" placeholder="T.d. Brim hf."></div>
+          <div class="field"><label>Gjaldmiðill</label><select id="p-currency"><option value="EUR">EUR – Evra</option><option value="ISK">ISK – Ísl. króna</option><option value="USD">USD – Bandaríkjadal</option><option value="GBP">GBP – Sterlingspund</option><option value="DKK">DKK – Danskar kr.</option><option value="SEK">SEK – Sænskar kr.</option><option value="NOK">NOK – Norskar kr.</option></select></div>
+          <div class="field"><label>Tekjur (m)</label><input type="number" id="p-rev" value="180" placeholder="Millj."></div>
+          <div class="field"><label>Nettóskuldir (m)</label><input type="number" id="p-nd" value="85" placeholder="Millj."></div>
+          <div class="field"><label>Fjöldi hluta (m)</label><input type="number" id="p-shares" value="940" placeholder="Millj. hluta"></div>
+          <div class="field"><label>Markaðsverð á hlut</label><input type="number" id="p-mkt" value="71.6" placeholder="Þjóðl. gjaldm."></div>
+          <div class="field"><label>Heimaland / markaður</label><input type="text" id="p-country" placeholder="T.d. Ísland, ESB, USA"></div>
+          <div class="field"><label>Greiningardagur</label><input type="text" id="p-date" value="" placeholder="DD.MM.YYYY"></div>
+        </div>
+      </div>
+
+      <div class="api-card">
+        <h3>WACC forsendur</h3>
+        <div class="slider-row"><label>Áhættulauss vextir Rf (%)</label><input type="range" min="0.5" max="7" step="0.1" value="3.5" oninput="sv('rf',this.value,'%')"><span class="sval" id="v-rf">3.5%</span></div>
+        <div class="slider-row"><label>Markaðsálag ERP (%)</label><input type="range" min="3" max="10" step="0.1" value="5.5" oninput="sv('erp',this.value,'%')"><span class="sval" id="v-erp">5.5%</span></div>
+        <div class="slider-row"><label>Beta (β)</label><input type="range" min="0.3" max="2.5" step="0.05" value="0.85" oninput="sv('beta',this.value,'')"><span class="sval" id="v-beta">0.85</span></div>
+        <div class="slider-row"><label>Kostnaður skulda Kd (%)</label><input type="range" min="1" max="10" step="0.1" value="4.5" oninput="sv('kd',this.value,'%')"><span class="sval" id="v-kd">4.5%</span></div>
+        <div class="slider-row"><label>Hlutfall skulda D/V (%)</label><input type="range" min="0" max="80" step="1" value="35" oninput="sv('dv',this.value,'%')"><span class="sval" id="v-dv">35%</span></div>
+        <div class="slider-row"><label>Skatthlutfall (%)</label><input type="range" min="10" max="35" step="1" value="20" oninput="sv('tax',this.value,'%')"><span class="sval" id="v-tax">20%</span></div>
+      </div>
+
+      <div class="api-card">
+        <h3>Spáforsendur</h3>
+        <div class="slider-row"><label>Spátímabil (ár)</label><input type="range" min="3" max="10" step="1" value="5" oninput="sv('yrs',this.value,'')"><span class="sval" id="v-yrs">5</span></div>
+        <div class="slider-row"><label>Langtímavöxtur g (%)</label><input type="range" min="0.5" max="5" step="0.1" value="2.0" oninput="sv('g',this.value,'%')"><span class="sval" id="v-g">2.0%</span></div>
+        <div class="slider-row"><label>EBITDA-hlutfall (%)</label><input type="range" min="5" max="50" step="0.5" value="22" oninput="sv('ebitdapct',this.value,'%')"><span class="sval" id="v-ebitdapct">22%</span></div>
+        <div class="slider-row"><label>Tekjuvöxtur/ár (%)</label><input type="range" min="-5" max="20" step="0.5" value="3" oninput="sv('revg',this.value,'%')"><span class="sval" id="v-revg">3%</span></div>
+        <div class="slider-row"><label>Capex (% af tekjum)</label><input type="range" min="1" max="20" step="0.5" value="6" oninput="sv('capex',this.value,'%')"><span class="sval" id="v-capex">6%</span></div>
+        <div class="slider-row"><label>Breyting veltufjár (% af tekjum)</label><input type="range" min="-5" max="5" step="0.5" value="1" oninput="sv('wc',this.value,'%')"><span class="sval" id="v-wc">1%</span></div>
+        <div class="slider-row"><label>Afskriftir (% af tekjum)</label><input type="range" min="2" max="15" step="0.5" value="5" oninput="sv('dep',this.value,'%')"><span class="sval" id="v-dep">5%</span></div>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn" onclick="nextStep(1)">← Til baka</button>
+        <button class="btn accent" onclick="nextStep(3)">Áfram →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: COMPARABLES -->
+    <div id="s3" class="step-panel" style="display:none">
+      <div class="api-card">
+        <h3>Samanburðarfyrirtæki (valkvæmt)</h3>
+        <p style="font-size:13px;color:var(--c-muted);margin-bottom:1rem">Sláðu inn eitt eða fleiri samanburðarfyrirtæki til að fá kennitölusamanburð í skýrslunni</p>
+        <div id="comps-container">
+          <div class="comp-row" id="comp-0" style="border:1px solid var(--c-border);border-radius:var(--radius);padding:12px;margin-bottom:10px">
+            <div class="grid3" style="margin-bottom:8px">
+              <div class="field"><label>Nafn</label><input type="text" class="comp-name" placeholder="T.d. Síldarvinnslan"></div>
+              <div class="field"><label>EV/EBITDA</label><input type="number" class="comp-ev" value="7.5" step="0.1"></div>
+              <div class="field"><label>P/E</label><input type="number" class="comp-pe" value="12" step="0.1"></div>
+            </div>
+            <div class="grid3">
+              <div class="field"><label>ROE (%)</label><input type="number" class="comp-roe" value="14" step="0.1"></div>
+              <div class="field"><label>Nd/EBITDA</label><input type="number" class="comp-lev" value="2.1" step="0.1"></div>
+              <div class="field"><label>Tekjuvöxtur (%)</label><input type="number" class="comp-revg" value="3" step="0.1"></div>
+            </div>
+          </div>
+        </div>
+        <button class="btn" onclick="addComp()" style="margin-top:4px">+ Bæta við fyrirtæki</button>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn" onclick="nextStep(2)">← Til baka</button>
+        <button class="btn accent" onclick="runAnalysis()">Greina og búa til skýrslu →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: LOADING -->
+    <div id="s4" class="step-panel" style="display:none">
+      <div class="loading-screen">
+        <div class="spinner"></div>
+        <h2 style="font-weight:normal;margin-bottom:8px">Greini skjöl...</h2>
+        <p style="color:var(--c-muted);font-size:14px">Claude er að vinna úr gögnum og búa til verðmatsskýrslu</p>
+        <div class="progress-log" id="plog"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS PAGE -->
+<div id="page-results" class="page">
+  <div class="container" id="results-container">
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+const S = { files: [], params: {}, comps: [], result: null };
+let compCount = 1;
+
+// ── Nav ────────────────────────────────────────────────────────────
+function goPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  document.querySelectorAll('.nav-links button').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-' + p).classList.add('active');
+}
+
+function startFlow() {
+  const k = document.getElementById('api-key').value.trim();
+  if (!k) { showToast('Sláðu inn API lykil fyrst'); return; }
+  localStorage.setItem('vm_key', k);
+  goPage('analyze');
+}
+
+// ── Steps ──────────────────────────────────────────────────────────
+function nextStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('s' + i).style.display = i === n ? 'block' : 'none';
+    const si = document.getElementById('step-' + i);
+    si.className = 'step-item' + (i < n ? ' done' : i === n ? ' active' : '');
+  }
+}
+
+// ── Files ──────────────────────────────────────────────────────────
+function dzOver(e) { e.preventDefault(); document.getElementById('dz').classList.add('over'); }
+function dzLeave() { document.getElementById('dz').classList.remove('over'); }
+function dzDrop(e) { e.preventDefault(); dzLeave(); addFiles(e.dataTransfer.files); }
+
+function addFiles(fl) {
+  Array.from(fl).forEach(f => { if (!S.files.find(x => x.name === f.name)) S.files.push(f); });
+  renderChips();
+}
+function removeFile(i) { S.files.splice(i, 1); renderChips(); }
+function renderChips() {
+  document.getElementById('file-chips').innerHTML = S.files.map((f, i) =>
+    `<div class="file-chip">📄 ${f.name} <button class="rm" onclick="removeFile(${i})">×</button></div>`
+  ).join('');
+}
+
+// ── Sliders ────────────────────────────────────────────────────────
+function sv(id, val, sfx) {
+  document.getElementById('v-' + id).textContent = parseFloat(val).toFixed(sfx === '%' ? 1 : 2) + sfx;
+}
+
+// ── Comps ──────────────────────────────────────────────────────────
+function addComp() {
+  const c = document.getElementById('comps-container');
+  const d = document.createElement('div');
+  d.className = 'comp-row';
+  d.id = 'comp-' + compCount;
+  d.style.cssText = 'border:1px solid var(--c-border);border-radius:var(--radius);padding:12px;margin-bottom:10px';
+  d.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn" style="padding:3px 10px;font-size:12px" onclick="this.closest('.comp-row').remove()">Fjarlægja</button></div>
+    <div class="grid3" style="margin-bottom:8px">
+      <div class="field"><label>Nafn</label><input type="text" class="comp-name" placeholder="Nafn fyrirtækis"></div>
+      <div class="field"><label>EV/EBITDA</label><input type="number" class="comp-ev" value="8" step="0.1"></div>
+      <div class="field"><label>P/E</label><input type="number" class="comp-pe" value="14" step="0.1"></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>ROE (%)</label><input type="number" class="comp-roe" value="12" step="0.1"></div>
+      <div class="field"><label>Nd/EBITDA</label><input type="number" class="comp-lev" value="2.5" step="0.1"></div>
+      <div class="field"><label>Tekjuvöxtur (%)</label><input type="number" class="comp-revg" value="4" step="0.1"></div>
+    </div>`;
+  c.appendChild(d);
+  compCount++;
+}
+
+function getComps() {
+  return Array.from(document.querySelectorAll('.comp-row')).map(row => ({
+    name: row.querySelector('.comp-name')?.value || '',
+    ev: +row.querySelector('.comp-ev')?.value || 0,
+    pe: +row.querySelector('.comp-pe')?.value || 0,
+    roe: +row.querySelector('.comp-roe')?.value || 0,
+    lev: +row.querySelector('.comp-lev')?.value || 0,
+    revg: +row.querySelector('.comp-revg')?.value || 0,
+  })).filter(c => c.name);
+}
+
+function getSlider(id) { return parseFloat(document.getElementById('v-' + id)); }
+
+function getParams() {
+  return {
+    name: document.getElementById('p-name').value || 'Óþekkt fyrirtæki',
+    currency: document.getElementById('p-currency').value,
+    rev: +document.getElementById('p-rev').value || 180,
+    nd: +document.getElementById('p-nd').value || 85,
+    shares: +document.getElementById('p-shares').value || 940,
+    mkt: +document.getElementById('p-mkt').value || 0,
+    country: document.getElementById('p-country').value || '',
+    date: document.getElementById('p-date').value || new Date().toLocaleDateString('is-IS'),
+    rf: getSlider('rf') / 100,
+    erp: getSlider('erp') / 100,
+    beta: getSlider('beta'),
+    kd: getSlider('kd') / 100,
+    dv: getSlider('dv') / 100,
+    tax: getSlider('tax') / 100,
+    yrs: Math.round(getSlider('yrs')),
+    g: getSlider('g') / 100,
+    ebitdapct: getSlider('ebitdapct') / 100,
+    revg: getSlider('revg') / 100,
+    capex: getSlider('capex') / 100,
+    wc: getSlider('wc') / 100,
+    dep: getSlider('dep') / 100,
+  };
+}
+
+// ── DCF ────────────────────────────────────────────────────────────
+function calcWACC(p) {
+  const eq = 1 - p.dv;
+  const ke = p.rf + p.beta * p.erp;
+  const kd = p.kd * (1 - p.tax);
+  return eq * ke + p.dv * kd;
+}
+
+function calcDCF(p) {
+  const w = calcWACC(p);
+  let rev = p.rev;
+  let pvSum = 0;
+  const rows = [];
+  for (let t = 1; t <= p.yrs; t++) {
+    rev *= (1 + p.revg);
+    const ebitda = rev * p.ebitdapct;
+    const dep = rev * p.dep;
+    const ebit = ebitda - dep;
+    const noplat = ebit * (1 - p.tax);
+    const fcff = noplat + dep - rev * p.capex - rev * p.wc;
+    const disc = fcff / Math.pow(1 + w, t);
+    pvSum += disc;
+    rows.push({ t, rev, ebitda, ebit, noplat, fcff, disc });
+  }
+  const lastFCFF = rows[rows.length - 1].fcff;
+  const tv = lastFCFF * (1 + p.g) / (w - p.g);
+  const pvTV = tv / Math.pow(1 + w, p.yrs);
+  const ev = pvSum + pvTV;
+  const equity = ev - p.nd;
+  const pricePerShare = equity / p.shares;
+  return { w, pvSum, pvTV, tv, ev, equity, pricePerShare, rows };
+}
+
+function calcSens(p, dcfBase) {
+  const wBase = dcfBase.w * 100;
+  const gBase = p.g * 100;
+  const wDeltas = [-1, -0.5, 0, 0.5, 1];
+  const gVals = [gBase - 1, gBase - 0.5, gBase, gBase + 0.5, gBase + 1];
+  return wDeltas.map(wd => {
+    return gVals.map(g => {
+      const p2 = { ...p, rf: p.rf + wd / 100, g: g / 100 };
+      return calcDCF(p2).pricePerShare;
+    });
+  });
+}
+
+function calcScenarios(p) {
+  const bull = { ...p, revg: p.revg * 1.5, ebitdapct: p.ebitdapct * 1.1, g: Math.min(p.g + 0.005, 0.04) };
+  const bear = { ...p, revg: Math.max(p.revg * 0.3, -0.02), ebitdapct: p.ebitdapct * 0.85, g: Math.max(p.g - 0.005, 0.005) };
+  return {
+    bull: calcDCF(bull).pricePerShare,
+    base: calcDCF(p).pricePerShare,
+    bear: calcDCF(bear).pricePerShare,
+  };
+}
+
+// ── API call ───────────────────────────────────────────────────────
+async function readFilesText() {
+  let text = '';
+  for (const f of S.files) {
+    if (f.type.includes('text') || f.name.endsWith('.txt') || f.name.endsWith('.csv')) {
+      try { text += '\n\n--- ' + f.name + ' ---\n' + await f.text(); } catch (e) {}
+    } else {
+      text += '\n\n[Skjal: ' + f.name + ' – ekki hægt að lesa texta beint]';
+    }
+  }
+  return text;
+}
+
+async function callClaude(systemPrompt, userPrompt) {
+  const key = localStorage.getItem('vm_key') || document.getElementById('api-key')?.value;
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, system: systemPrompt, messages: [{ role: 'user', content: userPrompt }] })
+  });
+  if (!resp.ok) throw new Error('API villa: ' + resp.status);
+  const data = await resp.json();
+  return data.content.map(c => c.text || '').join('');
+}
+
+// ── Run ────────────────────────────────────────────────────────────
+async function runAnalysis() {
+  const p = getParams();
+  const comps = getComps();
+  S.params = p;
+  S.comps = comps;
+
+  nextStep(4);
+  document.querySelectorAll('.step-item').forEach((el, i) => {
+    if (i < 3) el.className = 'step-item done';
+    else el.className = 'step-item active';
+  });
+
+  const log = document.getElementById('plog');
+  const addLog = (txt, done = false) => {
+    const d = document.createElement('div');
+    d.className = 'pl-item ' + (done ? 'done' : 'active');
+    d.innerHTML = (done ? '✓ ' : '⟳ ') + txt;
+    log.appendChild(d);
+  };
+
+  try {
+    addLog('Les skjöl og gögn...');
+    const fileText = await readFilesText();
+    const manualText = document.getElementById('manual-desc').value;
+    const allText = (manualText + '\n' + fileText).trim();
+
+    addLog('Greini rekstur og markaðsstöðu...');
+    const sysPrompt = `Þú ert sérfræðingur í verðmati fyrirtækja með doktorspróf í fjármálum. Skilaðu EINUNGIS JSON, engar markdown-gáttir, engar athugasemdir.`;
+    const userPrompt = `Greinin eftirfarandi gögn um fyrirtækið "${p.name}" og skilaðu JSON:
+
+GÖGN:
+${allText || '(Engin skjöl – nota forsendur notanda)'}
+
+FORSENDUR NOTANDA:
+Tekjur: ${p.currency} ${p.rev}m
+EBITDA-hlutfall: ${(p.ebitdapct*100).toFixed(1)}%
+Nettóskuldir: ${p.currency} ${p.nd}m
+Hlutir: ${p.shares}m
+Markaðsverð: ${p.mkt} ${p.currency}
+Land/markaður: ${p.country}
+
+Skilaðu JSON í nákvæmlega þessu formi:
+{
+  "grein_samantekt": "3-4 setningar um rekstur, markaðsstöðu og helstu þætti sem hafa áhrif á verðmæti",
+  "swot": {
+    "styrkleikar": "1-3 punktar aðskildir með | ",
+    "veikleikar": "1-3 punktar aðskildir með | ",
+    "taekifaeri": "1-3 punktar aðskildir með | ",
+    "oegnar": "1-3 punktar aðskildir með | "
+  },
+  "ahaettur": ["Áhættuþáttur 1", "Áhættuþáttur 2", "Áhættuþáttur 3"],
+  "pestel_haedir": ["Pólitísk atriði", "Efnahagslegar forsendur", "Keppni og greinin"],
+  "fjarlegt_verdmat": ${p.rev * p.ebitdapct * 0.22},
+  "uppfaerdar_forsendur": {
+    "tekjur_m": ${p.rev},
+    "ebitda_hlutfall": ${p.ebitdapct * 100},
+    "vaxtarthroun": ${p.revg * 100},
+    "nettoskuldir_m": ${p.nd}
+  },
+  "fjarlaeging_nidurstada": "2-3 setningar um helstu niðurstöður greiningar og hvað þær þýða fyrir verðmatið",
+  "rad": "KAUPA eða HALDA eða SELJA",
+  "rad_rok": "2-3 setningar um rökstuðning fyrir ráðleggingu"
+}`;
+
+    const aiRaw = await callClaude(sysPrompt, userPrompt);
+    const aiData = JSON.parse(aiRaw.replace(/```json|```/g, '').trim());
+    addLog('Greining á rekstri lokið', true);
+
+    // Update params from AI if helpful
+    if (aiData.uppfaerdar_forsendur) {
+      const u = aiData.uppfaerdar_forsendur;
+      if (u.tekjur_m && !document.getElementById('p-rev').value) p.rev = u.tekjur_m;
+    }
+
+    addLog('Reikna DCF og WACC...');
+    const dcfResult = calcDCF(p);
+    const sens = calcSens(p, dcfResult);
+    const scenarios = calcScenarios(p);
+    addLog('DCF-útreikningur lokinn', true);
+
+    addLog('Set saman skýrslu...');
+    const fullResult = { p, comps, dcf: dcfResult, sens, scenarios, ai: aiData };
+    S.result = fullResult;
+    addLog('Skýrsla tilbúin', true);
+
+    setTimeout(() => {
+      renderResults(fullResult);
+      goPage('results');
+      document.getElementById('nav-results').style.display = '';
+    }, 600);
+
+  } catch (err) {
+    log.innerHTML += `<div class="pl-item" style="color:var(--c-red)">✗ Villa: ${err.message}</div>`;
+    console.error(err);
+  }
+}
+
+// ── Render ─────────────────────────────────────────────────────────
+function fmt(n, dec = 1) { return isNaN(n) ? '–' : n.toFixed(dec); }
+function fmtK(n) { return Math.abs(n) >= 1000 ? (n/1000).toFixed(1) + 'þ.' : n.toFixed(1); }
+
+function renderResults(R) {
+  const { p, comps, dcf, sens, scenarios, ai } = R;
+  const cur = p.currency;
+  const price = dcf.pricePerShare;
+  const updown = p.mkt > 0 ? ((price - p.mkt) / p.mkt * 100) : null;
+  const dir = updown === null ? 'neutral' : updown > 5 ? 'buy' : updown < -5 ? 'sell' : 'hold';
+  const verdict = dir === 'buy' ? 'KAUPA' : dir === 'sell' ? 'SELJA' : 'HALDA';
+  const verdictClass = dir === 'buy' ? 'verdict-buy' : dir === 'sell' ? 'verdict-sell' : 'verdict-hold';
+
+  const w = (dcf.w * 100).toFixed(2);
+  const ebitda = p.rev * p.ebitdapct;
+  const brimEV_EBITDA = (dcf.ev / ebitda).toFixed(1);
+
+  // Sensitivity table
+  const wBase = dcf.w * 100;
+  const gBase = p.g * 100;
+  const wDeltas = [-1, -0.5, 0, 0.5, 1];
+  const gVals = [gBase - 1, gBase - 0.5, gBase, gBase + 0.5, gBase + 1];
+
+  let sensHtml = `<div class="sens-grid" style="grid-template-columns: repeat(6, 1fr)">
+    <div class="sens-hdr">WACC \\ g</div>
+    ${gVals.map(g => `<div class="sens-hdr">${g.toFixed(1)}%</div>`).join('')}`;
+  wDeltas.forEach((wd, wi) => {
+    sensHtml += `<div class="sens-hdr">${(wBase + wd).toFixed(1)}%</div>`;
+    sens[wi].forEach((v, gi) => {
+      const isBase = wi === 2 && gi === 2;
+      const pct = p.mkt > 0 ? (v - p.mkt) / p.mkt : 0;
+      const bg = isBase ? 'background:var(--c-border)' : pct > 0.05 ? 'background:var(--c-green-bg);color:var(--c-green)' : pct < -0.05 ? 'background:var(--c-red-bg);color:var(--c-red)' : 'background:var(--c-amber-bg);color:var(--c-amber)';
+      sensHtml += `<div class="sens-cell" style="${bg}">${v.toFixed(1)}</div>`;
+    });
+  });
+  sensHtml += '</div>';
+
+  // Comps table
+  let compHtml = '';
+  if (comps.length > 0) {
+    const avgEV = comps.reduce((a, c) => a + c.ev, 0) / comps.length;
+    const avgPE = comps.reduce((a, c) => a + c.pe, 0) / comps.length;
+    compHtml = `<div class="section-card">
+      <h3>Samanburður við sambærileg fyrirtæki</h3>
+      <table class="data-tbl">
+        <tr><th>Fyrirtæki</th><th class="num">EV/EBITDA</th><th class="num">P/E</th><th class="num">ROE %</th><th class="num">Nd/EBITDA</th><th class="num">Vöxtur %</th></tr>
+        <tr style="font-weight:bold;background:var(--c-accent-light)">
+          <td>${p.name}</td>
+          <td class="num">${brimEV_EBITDA}x</td>
+          <td class="num">–</td>
+          <td class="num">–</td>
+          <td class="num">${(p.nd / ebitda).toFixed(1)}x</td>
+          <td class="num">${(p.revg * 100).toFixed(1)}%</td>
+        </tr>
+        ${comps.map(c => {
+          const evDiff = +brimEV_EBITDA < c.ev;
+          return `<tr><td>${c.name}</td>
+            <td class="num">${c.ev.toFixed(1)}x <span class="comp-badge" style="background:${evDiff?'var(--c-green-bg)':'var(--c-red-bg)'};color:${evDiff?'var(--c-green)':'var(--c-red)'}">${evDiff?'↑':'↓'}</span></td>
+            <td class="num">${c.pe.toFixed(1)}x</td>
+            <td class="num">${c.roe.toFixed(1)}%</td>
+            <td class="num">${c.lev.toFixed(1)}x</td>
+            <td class="num">${c.revg.toFixed(1)}%</td></tr>`;
+        }).join('')}
+        <tr style="color:var(--c-muted);font-style:italic">
+          <td>Meðaltal samanburðar</td>
+          <td class="num">${avgEV.toFixed(1)}x</td>
+          <td class="num">${avgPE.toFixed(1)}x</td>
+          <td class="num">–</td><td class="num">–</td><td class="num">–</td>
+        </tr>
+      </table>
+    </div>`;
+  }
+
+  // SWOT
+  const swot = ai.swot || {};
+  const swotItems = (txt) => (txt || '–').split('|').map(s => `<li>${s.trim()}</li>`).join('');
+
+  document.getElementById('results-container').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px">
+      <div>
+        <p style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--c-muted);margin-bottom:4px">Verðmatsskýrsla · ${p.date}</p>
+        <h1 style="font-size:1.6rem;font-weight:normal;letter-spacing:-0.5px">${p.name}</h1>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="downloadPDF()">⬇ Hlaða niður PDF</button>
+        <button class="btn" onclick="goPage('analyze');nextStep(2)">✎ Breyta forsendum</button>
+      </div>
+    </div>
+
+    <div class="result-header">
+      <div class="company-name">${p.name} · DCF-verðmat</div>
+      <div class="valuation">${cur} ${fmt(price, 2)}<span style="font-size:1.2rem;color:rgba(255,255,255,0.5)"> / hlut</span></div>
+      ${p.mkt > 0 ? `<div class="sub">Markaðsverð: ${cur} ${p.mkt} · ${updown > 0 ? '+' : ''}${fmt(updown, 1)}% up/downside</div>` : ''}
+      <div class="verdict-badge ${verdictClass}">${ai.rad || verdict}</div>
+      ${ai.rad_rok ? `<p style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.7);max-width:500px">${ai.rad_rok}</p>` : ''}
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric-box"><div class="mlabel">Enterprise Value</div><div class="mvalue">${cur} ${fmtK(dcf.ev)}m</div></div>
+      <div class="metric-box"><div class="mlabel">Virði hlutfjár</div><div class="mvalue">${cur} ${fmtK(dcf.equity)}m</div></div>
+      <div class="metric-box"><div class="mlabel">WACC</div><div class="mvalue">${w}%</div></div>
+      <div class="metric-box"><div class="mlabel">Núv. lokavirði</div><div class="mvalue">${cur} ${fmtK(dcf.pvTV)}m</div><div class="msub">${(dcf.pvTV/dcf.ev*100).toFixed(0)}% af EV</div></div>
+      <div class="metric-box"><div class="mlabel">EV/EBITDA</div><div class="mvalue">${brimEV_EBITDA}x</div></div>
+      <div class="metric-box"><div class="mlabel">Nettóskuldir/EBITDA</div><div class="mvalue">${(p.nd/ebitda).toFixed(1)}x</div></div>
+    </div>
+
+    <div class="section-card">
+      <h3>Greining reksturs</h3>
+      <p class="narrative">${ai.grein_samantekt || '–'}</p>
+      ${ai.pestel_haedir ? `<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px">${ai.pestel_haedir.map(t => `<span style="font-size:12px;background:var(--c-accent-light);color:var(--c-accent);padding:3px 10px;border-radius:12px">${t}</span>`).join('')}</div>` : ''}
+    </div>
+
+    <div class="section-card">
+      <h3>SWOT-greining</h3>
+      <div class="swot-grid">
+        <div class="swot-box" style="background:var(--c-green-bg)"><strong style="color:var(--c-green)">Styrkleikar</strong><ul style="padding-left:16px;color:var(--c-green)">${swotItems(swot.styrkleikar)}</ul></div>
+        <div class="swot-box" style="background:var(--c-red-bg)"><strong style="color:var(--c-red)">Veikleikar</strong><ul style="padding-left:16px;color:var(--c-red)">${swotItems(swot.veikleikar)}</ul></div>
+        <div class="swot-box" style="background:var(--c-accent-light)"><strong style="color:var(--c-accent)">Tækifæri</strong><ul style="padding-left:16px;color:var(--c-accent)">${swotItems(swot.taekifaeri)}</ul></div>
+        <div class="swot-box" style="background:var(--c-amber-bg)"><strong style="color:var(--c-amber)">Ógnir</strong><ul style="padding-left:16px;color:var(--c-amber)">${swotItems(swot.oegnar)}</ul></div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h3>Spátímabil – FCFF (${cur} m)</h3>
+      <table class="data-tbl">
+        <tr><th>Ár</th><th class="num">Tekjur</th><th class="num">EBITDA</th><th class="num">EBIT</th><th class="num">NOPLAT</th><th class="num">FCFF</th><th class="num">Núv. FCFF</th></tr>
+        ${dcf.rows.map(r => `<tr>
+          <td>${r.t}</td>
+          <td class="num">${r.rev.toFixed(1)}</td>
+          <td class="num">${r.ebitda.toFixed(1)}</td>
+          <td class="num">${r.ebit.toFixed(1)}</td>
+          <td class="num">${r.noplat.toFixed(1)}</td>
+          <td class="num">${r.fcff.toFixed(1)}</td>
+          <td class="num">${r.disc.toFixed(1)}</td>
+        </tr>`).join('')}
+        <tr class="bold" style="border-top:2px solid var(--c-border)">
+          <td colspan="5">Lokavirði (núvirt)</td>
+          <td class="num">${dcf.tv.toFixed(1)}</td>
+          <td class="num">${dcf.pvTV.toFixed(1)}</td>
+        </tr>
+        <tr class="bold">
+          <td colspan="5">Enterprise Value</td>
+          <td colspan="2" class="num">${cur} ${dcf.ev.toFixed(1)}m</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section-card">
+      <h3>Sviðsmyndagreining</h3>
+      <div class="scenario-grid">
+        <div class="scenario-box" style="border-color:var(--c-green);background:var(--c-green-bg)">
+          <div class="sc-label" style="color:var(--c-green)">Bjartsýni</div>
+          <div class="sc-val" style="color:var(--c-green)">${cur} ${scenarios.bull.toFixed(2)}</div>
+          ${p.mkt > 0 ? `<div class="sc-updown" style="color:var(--c-green)">+${((scenarios.bull-p.mkt)/p.mkt*100).toFixed(1)}%</div>` : ''}
+        </div>
+        <div class="scenario-box" style="border-color:var(--c-accent);background:var(--c-accent-light)">
+          <div class="sc-label" style="color:var(--c-accent)">Grunnspá</div>
+          <div class="sc-val" style="color:var(--c-accent)">${cur} ${scenarios.base.toFixed(2)}</div>
+          ${p.mkt > 0 ? `<div class="sc-updown" style="color:var(--c-accent)">${updown > 0 ? '+' : ''}${fmt(updown,1)}%</div>` : ''}
+        </div>
+        <div class="scenario-box" style="border-color:var(--c-red);background:var(--c-red-bg)">
+          <div class="sc-label" style="color:var(--c-red)">Svartsýni</div>
+          <div class="sc-val" style="color:var(--c-red)">${cur} ${scenarios.bear.toFixed(2)}</div>
+          ${p.mkt > 0 ? `<div class="sc-updown" style="color:var(--c-red)">${((scenarios.bear-p.mkt)/p.mkt*100).toFixed(1)}%</div>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h3>Næmnigreining – innra virði (${cur} / hlut)</h3>
+      <p style="font-size:12px;color:var(--c-muted);margin-bottom:10px">Breyting á WACC (láréttar raðir) og langtímavexti g (lóðréttar dálkar)</p>
+      ${sensHtml}
+    </div>
+
+    ${compHtml}
+
+    <div class="section-card">
+      <h3>DCF – Frá Enterprise Value til innra virðis á hlut</h3>
+      <table class="data-tbl">
+        <tr><td>Núvirt FCFF á spátíma</td><td class="num">${cur} ${dcf.pvSum.toFixed(1)}m</td></tr>
+        <tr><td>Núvirt lokavirði</td><td class="num">${cur} ${dcf.pvTV.toFixed(1)}m</td></tr>
+        <tr class="bold"><td>Enterprise Value</td><td class="num">${cur} ${dcf.ev.toFixed(1)}m</td></tr>
+        <tr><td>Nettóskuldir</td><td class="num">– ${cur} ${p.nd.toFixed(1)}m</td></tr>
+        <tr class="bold"><td>Virði hlutfjár</td><td class="num">${cur} ${dcf.equity.toFixed(1)}m</td></tr>
+        <tr><td>Fjöldi hluta</td><td class="num">${p.shares}m</td></tr>
+        <tr class="bold"><td>Innra virði á hlut</td><td class="num">${cur} ${price.toFixed(3)}</td></tr>
+        ${p.mkt > 0 ? `<tr><td>Markaðsverð</td><td class="num">${cur} ${p.mkt}</td></tr>
+        <tr class="bold"><td>Up/downside</td><td class="num" style="color:${updown>0?'var(--c-green)':'var(--c-red)'}">${updown > 0 ? '+' : ''}${fmt(updown,1)}%</td></tr>` : ''}
+      </table>
+    </div>
+
+    ${ai.ahaettur && ai.ahaettur.length > 0 ? `<div class="section-card">
+      <h3>Helstu áhættuþættir</h3>
+      <ul style="padding-left:18px;font-size:14px;line-height:2">${ai.ahaettur.map(a => `<li>${a}</li>`).join('')}</ul>
+    </div>` : ''}
+
+    <div class="action-bar">
+      <button class="btn primary btn-lg" onclick="downloadPDF()">⬇ Hlaða niður PDF-skýrslu</button>
+      <button class="btn btn-lg" onclick="goPage('analyze');nextStep(1)">＋ Ný greining</button>
+    </div>
+  `;
+}
+
+// ── PDF ────────────────────────────────────────────────────────────
+async function downloadPDF() {
+  if (!S.result) { showToast('Engin niðurstaða til að vista'); return; }
+  const { p, comps, dcf, scenarios, ai } = S.result;
+  const cur = p.currency;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+  const W = 210; const H = 297; const M = 18;
+  let y = 0;
+
+  const nextPage = () => { doc.addPage(); y = 20; };
+  const chk = (h = 10) => { if (y + h > H - 20) nextPage(); };
+  const line = () => { doc.setDrawColor(220, 218, 210); doc.line(M, y, W - M, y); y += 4; };
+
+  // Colors
+  const ink = [26, 26, 24];
+  const muted = [120, 118, 112];
+  const accent = [29, 78, 216];
+  const green = [22, 101, 52];
+  const red = [153, 27, 27];
+
+  // Cover
+  doc.setFillColor(26, 26, 24);
+  doc.rect(0, 0, W, 75, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text('VERÐMATSSKÝRSLA', M, 22);
+  doc.setFontSize(26);
+  doc.setFont('helvetica', 'bold');
+  doc.text(p.name, M, 38);
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(180, 180, 180);
+  doc.text(`Verðmatsdagur: ${p.date}  ·  Gjaldmiðill: ${cur}  ·  WACC: ${(dcf.w*100).toFixed(2)}%`, M, 50);
+
+  const price = dcf.pricePerShare;
+  const updown = p.mkt > 0 ? ((price - p.mkt) / p.mkt * 100) : null;
+  const verdict = ai.rad || (updown > 5 ? 'KAUPA' : updown < -5 ? 'SELJA' : 'HALDA');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.text(`${cur} ${price.toFixed(2)} / hlut`, M, 64);
+  doc.setFontSize(13);
+  doc.setTextColor(150, 200, 150);
+  doc.text(`Ráðlegging: ${verdict}${updown !== null ? `  ·  ${updown > 0 ? '+' : ''}${updown.toFixed(1)}% vs markaði` : ''}`, M, 72);
+
+  y = 90;
+  doc.setTextColor(...ink);
+
+  // Summary metrics row
+  doc.setFontSize(8);
+  doc.setTextColor(...muted);
+  const cols = ['Enterprise Value', 'Virði hlutfjár', 'EV/EBITDA', 'Nd/EBITDA'];
+  const ebitda = p.rev * p.ebitdapct;
+  const vals = [`${cur} ${dcf.ev.toFixed(0)}m`, `${cur} ${dcf.equity.toFixed(0)}m`, `${(dcf.ev/ebitda).toFixed(1)}x`, `${(p.nd/ebitda).toFixed(1)}x`];
+  cols.forEach((c, i) => {
+    const x = M + i * 44;
+    doc.text(c.toUpperCase(), x, y);
+    doc.setFontSize(13); doc.setTextColor(...ink); doc.setFont('helvetica', 'bold');
+    doc.text(vals[i], x, y + 6);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...muted);
+  });
+  y += 16; line();
+
+  // Analysis
+  doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+  doc.text('GREINING REKSTURS', M, y); y += 6;
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); doc.setFontSize(10);
+  const lines = doc.splitTextToSize(ai.grein_samantekt || '–', W - 2*M);
+  lines.forEach(l => { chk(6); doc.text(l, M, y); y += 5; });
+  y += 4; line();
+
+  // SWOT
+  doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+  doc.text('SWOT-GREINING', M, y); y += 6;
+  chk(40);
+  const swot = ai.swot || {};
+  const swotData = [
+    ['Styrkleikar', swot.styrkleikar, green],
+    ['Veikleikar', swot.veikleikar, red],
+    ['Tækifæri', swot.taekifaeri, accent],
+    ['Ógnir', swot.oegnar, [146, 64, 14]],
+  ];
+  const boxW = (W - 2*M - 6) / 2;
+  swotData.forEach((item, i) => {
+    const bx = M + (i%2) * (boxW + 6);
+    const by = y + Math.floor(i/2) * 28;
+    doc.setFillColor(245, 250, 245);
+    doc.roundedRect(bx, by - 4, boxW, 25, 2, 2, 'F');
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...item[2]);
+    doc.text(item[0].toUpperCase(), bx + 4, by + 1);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink); doc.setFontSize(9);
+    const tlines = doc.splitTextToSize(item[1] ? item[1].replace(/\|/g, ' · ') : '–', boxW - 8);
+    tlines.slice(0, 2).forEach((l, li) => doc.text(l, bx + 4, by + 7 + li * 5));
+  });
+  y += 60; line();
+
+  // DCF table
+  chk(60);
+  doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+  doc.text('SPÁTÍMABIL – FCFF', M, y); y += 4;
+  doc.autoTable({
+    startY: y,
+    head: [['Ár', 'Tekjur', 'EBITDA', 'EBIT', 'NOPLAT', 'FCFF', 'Núv. FCFF']],
+    body: dcf.rows.map(r => [r.t, r.rev.toFixed(1), r.ebitda.toFixed(1), r.ebit.toFixed(1), r.noplat.toFixed(1), r.fcff.toFixed(1), r.disc.toFixed(1)]),
+    theme: 'striped',
+    headStyles: { fillColor: [26,26,24], textColor: 255, fontSize: 8 },
+    bodyStyles: { fontSize: 9 },
+    margin: { left: M, right: M },
+  });
+  y = doc.lastAutoTable.finalY + 8; line();
+
+  // Scenarios
+  chk(30);
+  doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+  doc.text('SVIÐSMYNDAGREINING', M, y); y += 6;
+  doc.autoTable({
+    startY: y,
+    head: [['Sviðsmynd', 'Innra virði á hlut', p.mkt > 0 ? 'Up/downside' : '']],
+    body: [
+      ['Bjartsýni', `${cur} ${S.result.scenarios.bull.toFixed(2)}`, p.mkt > 0 ? `+${((S.result.scenarios.bull-p.mkt)/p.mkt*100).toFixed(1)}%` : ''],
+      ['Grunnspá', `${cur} ${S.result.scenarios.base.toFixed(2)}`, p.mkt > 0 ? `${updown > 0 ? '+' : ''}${updown.toFixed(1)}%` : ''],
+      ['Svartsýni', `${cur} ${S.result.scenarios.bear.toFixed(2)}`, p.mkt > 0 ? `${((S.result.scenarios.bear-p.mkt)/p.mkt*100).toFixed(1)}%` : ''],
+    ],
+    theme: 'striped',
+    headStyles: { fillColor: [26,26,24], textColor: 255, fontSize: 8 },
+    bodyStyles: { fontSize: 9 },
+    margin: { left: M, right: M },
+  });
+  y = doc.lastAutoTable.finalY + 8; line();
+
+  // EV waterfall
+  chk(40);
+  doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+  doc.text('DCF – ENTERPRISE VALUE TIL INNRA VIRÐIS Á HLUT', M, y); y += 4;
+  doc.autoTable({
+    startY: y,
+    body: [
+      ['Núvirt FCFF á spátíma', `${cur} ${dcf.pvSum.toFixed(1)}m`],
+      ['Núvirt lokavirði', `${cur} ${dcf.pvTV.toFixed(1)}m`],
+      ['Enterprise Value', `${cur} ${dcf.ev.toFixed(1)}m`],
+      ['− Nettóskuldir', `${cur} ${p.nd.toFixed(1)}m`],
+      ['Virði hlutfjár', `${cur} ${dcf.equity.toFixed(1)}m`],
+      ['Fjöldi hluta', `${p.shares}m`],
+      ['Innra virði á hlut', `${cur} ${price.toFixed(3)}`],
+      ...(p.mkt > 0 ? [['Markaðsverð', `${cur} ${p.mkt}`], ['Up/downside', `${updown > 0 ? '+' : ''}${updown.toFixed(1)}%`]] : []),
+    ],
+    theme: 'striped',
+    bodyStyles: { fontSize: 9 },
+    margin: { left: M, right: M },
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // Comps
+  if (comps.length > 0) {
+    if (y > H - 60) nextPage();
+    line();
+    doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+    doc.text('SAMANBURÐUR VIÐ SAMBÆRILEG FYRIRTÆKI', M, y); y += 4;
+    doc.autoTable({
+      startY: y,
+      head: [['Fyrirtæki', 'EV/EBITDA', 'P/E', 'ROE %', 'Nd/EBITDA', 'Vöxtur %']],
+      body: [
+        [p.name + ' (verðmat)', `${(dcf.ev/ebitda).toFixed(1)}x`, '–', '–', `${(p.nd/ebitda).toFixed(1)}x`, `${(p.revg*100).toFixed(1)}%`],
+        ...comps.map(c => [c.name, `${c.ev.toFixed(1)}x`, `${c.pe.toFixed(1)}x`, `${c.roe.toFixed(1)}%`, `${c.lev.toFixed(1)}x`, `${c.revg.toFixed(1)}%`]),
+      ],
+      theme: 'striped',
+      headStyles: { fillColor: [26,26,24], textColor: 255, fontSize: 8 },
+      bodyStyles: { fontSize: 9 },
+      margin: { left: M, right: M },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+  }
+
+  // Risks
+  if (ai.ahaettur?.length) {
+    if (y > H - 50) nextPage(); else line();
+    doc.setFontSize(10); doc.setTextColor(...muted); doc.setFont('helvetica', 'bold');
+    doc.text('HELSTU ÁHÆTTUÞÆTTIR', M, y); y += 6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
+    ai.ahaettur.forEach(r => { chk(6); doc.text('• ' + r, M + 4, y); y += 6; });
+  }
+
+  // Footer on all pages
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setTextColor(...muted);
+    doc.text(`${p.name} · Verðmatsskýrsla · ${p.date}`, M, H - 10);
+    doc.text(`Síða ${i} af ${totalPages}`, W - M, H - 10, { align: 'right' });
+    doc.setDrawColor(220, 218, 210); doc.line(M, H - 13, W - M, H - 13);
+  }
+
+  doc.save(`Verdmat_${p.name.replace(/\s/g,'_')}_${p.date.replace(/\./g,'-')}.pdf`);
+  showToast('PDF skýrsla hlaðið niður');
+}
+
+// ── Toast ──────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+async function testKey() {
+  const k = document.getElementById('api-key').value.trim();
+  if (!k) { showToast('Sláðu inn API lykil'); return; }
+  localStorage.setItem('vm_key', k);
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 10, messages: [{ role: 'user', content: 'Hi' }] })
+    });
+    showToast(resp.ok ? '✓ API lykill virkar!' : '✗ Rangur lykill');
+  } catch { showToast('✗ Tenging mistókst'); }
+}
+
+// Init
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('vm_key');
+  if (saved) document.getElementById('api-key').value = saved;
+  document.getElementById('p-date').value = new Date().toLocaleDateString('is-IS');
+});
+</script>
+</body>
+</html>
